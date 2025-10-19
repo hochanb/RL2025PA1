@@ -5,6 +5,7 @@ import time
 import argparse
 import random
 from env.gridworld_env import GridWorldEnv, Action
+from policy_utils import sample_action_from_policy
 import os
 def load_policy(path):
     with open(path, 'rb') as f:
@@ -32,7 +33,7 @@ def main():
 
     while True:
         if policy:
-            action = policy.get(tuple(state), None)
+            action = Action(sample_action_from_policy(policy, tuple(state)))
             if action is None:
                 break
         else:

@@ -22,6 +22,7 @@ def main():
     parser.add_argument('--gamma', type=float, default=0.95, help="Gamma value")
     parser.add_argument('--max_iterations', type=int, default=80, help="Max iterations")
     parser.add_argument('--theta', type=float, default=1e-3, help="Theta value for value iteration")
+    parser.add_argument('--eps', type=float, default=0.0, help="Epsilon value for policy evaluation")
 
     args = parser.parse_args()
 
@@ -44,7 +45,8 @@ def main():
             policy_name=args.save_name, 
             gamma=args.gamma, 
             theta=args.theta, 
-            max_iterations=args.max_iterations
+            max_iterations=args.max_iterations,
+            eps=args.eps
         )
         
     save_path = f"checkpoints/policy_{args.algo}_{args.save_name}.pkl"

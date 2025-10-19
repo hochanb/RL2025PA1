@@ -41,7 +41,7 @@ def load_map_from_file(file_name):
     return width, height, grid
 
 class GridWorldEnv:
-    def __init__(self, width=6, height=6, cell_size=64, map_file=None):
+    def __init__(self, width=6, height=6, cell_size=64, map_file=None, stochasticity=0.0):
         if map_file:
             width, height, self.grid = load_map_from_file(map_file)
         else:
@@ -54,6 +54,7 @@ class GridWorldEnv:
         self.agent_pos = [3, 0] # initial state
         self.done = False
         self.cell_size = cell_size
+        self.stochasticity = stochasticity  # probability of taking a random action
 
         pygame.init()
         self.screen = pygame.display.set_mode((self.width * cell_size, self.height * cell_size))
@@ -131,6 +132,9 @@ class GridWorldEnv:
     def step(self, action):
         if self.done:
             return self.agent_pos, 0, self.done
+
+        if random.random() < self.stochasticity:
+            action = random.choice([a for a in Action])
 
         move = {
             Action.UP: (-1, 0),

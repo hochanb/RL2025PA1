@@ -4,7 +4,7 @@ import os
 import shutil
 from env.gridworld_env import Action, TileType
 from env.gridworld_mdp import GridWorldMDP
-import random
+from policy_utils import *
 
 ARROWS = {
     Action.UP: '↑',
@@ -26,7 +26,8 @@ def plot_value_and_policy(V, policy, grid, iteration, width, height, policy_name
 
     for (y, x), v in V.items():
         value_grid[y][x] = v
-        policy_grid[y][x] = ARROWS[policy[(y, x)]]
+        best_action = Action(best_action_from_policy(policy, (y, x)))
+        policy_grid[y][x] = ARROWS[best_action]
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 5))
 
@@ -68,30 +69,46 @@ def policy_evaluation(policy, mdp, gamma=0.95, theta=1e-3):
     while True:
         delta = 0
         for s in mdp.states:
-            a = policy[s] # action with current state and policy
-            next_s, reward, done = mdp.get_transition(s, a)
-            V_new = reward + gamma * V.get(next_s, 0) * (not done) # Bellman Equation
-            delta = max(delta, abs(V[s] - V_new))
-            V[s] = V_new
+            V_s_new = 0
+            for a in mdp.actions:
+                action_prob = policy[s][a.value]
+                if action_prob == 0: continue
+                
+                q_sa = 0
+                transitions = mdp.get_all_transitions(s, a)
+                for trans_prob, next_s, reward, done in transitions:
+                    if trans_prob == 0: continue
+                    q_sa += trans_prob * (reward + gamma * V.get(next_s, 0) * (not done)) # Bellman Equation
+                
+                V_s_new += action_prob * q_sa
+
+            delta = max(delta, abs(V[s] - V_s_new))
+            V[s] = V_s_new
 
         if delta < theta:
             break
     return V
 
-def policy_improvement(V, mdp, gamma=0.95):
+def policy_improvement(V, mdp, gamma=0.95, eps=0.0):
     policy_stable = True
     policy = {}
+    n_actions = len(mdp.actions)
     for s in mdp.states:
         old_action = policy.get(s) 
         action_values = {}
 
         # compute q(s,a) for all actions possible for the current state
         for a in mdp.actions: 
-            next_s, reward, done = mdp.get_transition(s, a)
-            action_values[a] = reward + gamma * V.get(next_s, 0) * (not done) # Bellman Equation
+            q_sa = 0
+            transitions = mdp.get_all_transitions(s, a)
+            for trans_prob, next_s, reward, done in transitions:
+                if trans_prob == 0: continue
+                q_sa += trans_prob * (reward + gamma * V.get(next_s, 0) * (not done)) # Bellman Equation
+            
+            action_values[a] = q_sa
 
         best_action = max(action_values, key=action_values.get) # search max q 
-        policy[s] = best_action # select action with highest q and update policy
+        policy[s] = eps_soft_distribution(best_action.value, mdp, eps)
 
         # if updated, not converged
         if old_action is not None and old_action != best_action:
@@ -99,24 +116,24 @@ def policy_improvement(V, mdp, gamma=0.95):
 
     return policy, policy_stable
 
-def policy_iteration(mdp, policy_name, gamma=0.95, theta=1e-03, max_iterations=80):
+def policy_iteration(mdp, policy_name, gamma=0.95, theta=1e-03, max_iterations=80, eps=0.0):
     # # uncomment if you want to set initial policy as random movement
     # policy = {s: random.choice(mdp.actions) for s in mdp.states} 
     # set initial policy as moving right, for faster convergence.
-    policy = {s: Action.RIGHT for s in mdp.states} 
+    policy = create_default_greedy_policy(mdp, Action.RIGHT.value)
     iteration = 0
     policy_changes = []
 
     while iteration < max_iterations:
         # value function on current policy
         V = policy_evaluation(policy, mdp, gamma, theta) 
-                
-        old_policy = policy.copy()
+
+        old_policy = copy_policy(policy)
         # compute policy improvement based on current value function
-        policy, _ = policy_improvement(V, mdp, gamma) 
+        policy, _ = policy_improvement(V, mdp, gamma, eps) 
 
         # measure how much policy has changed for each state
-        changed = sum(old_policy[s] != policy[s] for s in mdp.states) 
+        changed = compare_policies(old_policy, policy)
         policy_changes.append(changed)
 
         plot_value_and_policy(V, policy, mdp.env.grid, iteration, mdp.width, mdp.height, policy_name, prefix='pi')
@@ -134,7 +151,7 @@ def policy_iteration(mdp, policy_name, gamma=0.95, theta=1e-03, max_iterations=8
 
 
 #-----Value Iteration-----#
-def value_iteration(mdp, policy_name, gamma=0.95, theta=1e-3, max_iterations=80):
+def value_iteration(mdp, policy_name, gamma=0.95, theta=1e-3, max_iterations=80, eps=0.0):
     V = {s: 0 for s in mdp.states} # initial zero
     policy = {s: Action.UP for s in mdp.states} # set moving up as initial policy
     iteration = 0

@@ -1,9 +1,10 @@
 # env/gridworld_mdp.py
 
 from env.gridworld_env import TileType, Action
+import random
 
 class GridWorldMDP:
-    def __init__(self, env):
+    def __init__(self, env, stochasticity=0.0):
         self.env = env
         self.height = env.height
         self.width = env.width
@@ -16,6 +17,7 @@ class GridWorldMDP:
 
 
     # state transtion: (state, action) → (next_state, reward, done)
+    # deterministic transition
     def get_transition(self, state, action):
         y, x = state
         move = {
@@ -40,5 +42,26 @@ class GridWorldMDP:
             return (new_y, new_x), 100, True
         else:
             return (new_y, new_x), -1, False
+        
+    def get_transition_stochastic(self, state, action):
+        if random.random() < self.env.stochasticity:
+            action = random.choice([a for a in self.actions if a != action])
+        return self.get_transition(state, action)
+        
+    def get_all_transitions(self, state, action):
+        """
+        Returns a list of (probability, next_state, reward, done) tuples
+        for all possible outcomes of taking action in state.
+        """
+        transitions = [] # (probability, next_state, reward, done)
+        next_state, reward, done = self.get_transition(state, action)
+        transitions.append((1 - self.env.stochasticity, next_state, reward, done))
 
+        if self.env.stochasticity > 0:
+            other_actions = [a for a in self.actions if a != action]
+            prob = self.env.stochasticity / len(other_actions)
+            for other_action in other_actions:
+                next_state, reward, done = self.get_transition(state, other_action)
+                transitions.append((prob, next_state, reward, done))
 
+        return transitions
