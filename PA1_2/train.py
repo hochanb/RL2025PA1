@@ -12,7 +12,7 @@ def save_policy(pi, filename):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--algo', type=str, required=True,
+    parser.add_argument('--algo', type=str, default='pi',
                         choices=["vi", "pi"],
                         help="Choose algorithm: vi, pi")
     parser.add_argument('--map_size', type=int, default=6)
