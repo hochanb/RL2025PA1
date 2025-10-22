@@ -24,4 +24,10 @@ pip install -r requirements.txt
 ```
 ---
 
-For each lab session, do `cd Lab[num]_[theme]` (e.g., `cd Lab1_DP`) and refer to README for instructions.
+## PA1 Implementation
+PA1-1 and PA1-2 had implemented separately to PA1_1 and PA1_2
+Please move your working directory to which you want to run.
+example
+```bash
+cd PA1_1
+python train.py --algo=pi --eps=0.05 --map_size=8
